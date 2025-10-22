@@ -1,0 +1,608 @@
+<!-- Chosen Palette: Warm Neutrals -->
+<!-- Application Structure Plan: Se ha diseñado una aplicación de página única (SPA) con una barra de navegación lateral fija para un acceso rápido y claro a los conceptos clave. La estructura sigue la lógica del informe original, separando el Capítulo 2 (Sistemas y EDOs de Orden Superior) del Capítulo 3 (Problemas de Valor en la Frontera). Cada sección en el área de contenido principal está diseñada para ser una demostración interactiva. El objetivo es que el usuario aprenda "haciendo": puede manipular parámetros como el tamaño del paso (N) o las condiciones iniciales y observar el impacto visual inmediato en las soluciones gráficas. Esta estructura fue elegida porque la comparación visual directa (ej. Euler vs. RK4) y la experimentación interactiva (ej. Método de Tanteo) son las formas más efectivas de internalizar los conceptos de precisión, convergencia y el funcionamiento de los algoritmos numéricos. -->
+<!-- Visualization & Content Choices: 
+- Comparación de Métodos (Cap 2): Report Info: Comparar Euler y RK4 para sistemas. Goal: Comparar precisión. Viz/Presentation: Gráfico de líneas (Chart.js). Interaction: Slider para cambiar el número de pasos (N). Justification: Muestra visualmente la superioridad de RK4 (orden O(h^4)) sobre Euler (orden O(h)). Library: Chart.js.
+- Método de Diferencias Finitas (Cap 3): Report Info: Resolver un PVF lineal. Goal: Entender la discretización y la formación del sistema lineal. Viz/Presentation: Gráfico de líneas (Chart.js) para la solución y una tabla HTML para visualizar la matriz tridiagonal. Interaction: Slider para cambiar N. Justification: Conecta el concepto abstracto de la matriz A con la solución gráfica y cómo la densidad de la malla afecta la precisión. Library: Chart.js, HTML/CSS.
+- Método de Tanteo (Cap 3): Report Info: Resolver PVF "disparando" desde una condición inicial. Goal: Entender el proceso iterativo de adivinar la pendiente inicial. Viz/Presentation: Gráfico de líneas (Chart.js) mostrando el "disparo". Interaction: Slider para cambiar la pendiente inicial y(a). Justification: Es la forma más intuitiva de visualizar el concepto de "tanteo" o "disparo", haciéndolo interactivo y casi lúdico. Library: Chart.js.
+- CONFIRMACIÓN: No se utilizan gráficos SVG ni Mermaid JS. -->
+<!-- CONFIRMACIÓN: NO SVG graphics used. NO Mermaid JS used. -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador Interactivo de Métodos Numéricos para EDO</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 300px;
+            }
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body class="bg-[#fdfbf7] text-[#333]">
+
+    <div class="flex flex-col md:flex-row min-h-screen">
+        <nav class="w-full md:w-64 bg-white border-r border-gray-200 p-4 md:fixed md:h-full">
+            <h1 class="text-xl font-bold text-[#003366] mb-6">Métodos Numéricos</h1>
+            <ul class="space-y-2">
+                <li><a href="#intro" class="block font-semibold text-gray-700 hover:text-[#0055a4] transition-colors">Introducción</a></li>
+                
+                <li><h2 class="font-bold text-lg mt-4 mb-2 text-[#003366]">Cap. 2: Sistemas</h2></li>
+                <li><a href="#reduccion" class="block text-gray-600 hover:text-[#0055a4] pl-2 transition-colors">Reducción de Orden</a></li>
+                <li><a href="#comparacion-sistemas" class="block text-gray-600 hover:text-[#0055a4] pl-2 transition-colors">Comparación de Métodos</a></li>
+                
+                <li><h2 class="font-bold text-lg mt-4 mb-2 text-[#003366]">Cap. 3: PVF</h2></li>
+                <li><a href="#diferencias-finitas" class="block text-gray-600 hover:text-[#0055a4] pl-2 transition-colors">Diferencias Finitas</a></li>
+                <li><a href="#metodo-interactivo" class="block text-gray-600 hover:text-[#0055a4] pl-2 transition-colors">El Método Interactivo</a></li>
+                <li><a href="#metodo-tanteo" class="block text-gray-600 hover:text-[#0055a4] pl-2 transition-colors">Método de Tanteo</a></li>
+            </ul>
+        </nav>
+
+        <main class="flex-1 md:ml-64 p-6 md:p-10">
+            <section id="intro" class="mb-12">
+                <h2 class="text-3xl font-bold text-[#003366] border-b-2 border-[#6699cc] pb-2 mb-4">Visualizador Interactivo de Métodos Numéricos</h2>
+                <p class="text-lg text-gray-700 leading-relaxed">
+                    Bienvenido a esta aplicación interactiva diseñada para explorar los conceptos fundamentales de la resolución numérica de Ecuaciones Diferenciales Ordinarias (EDO). A través de visualizaciones y controles interactivos, podrás comprender cómo funcionan, qué precisión ofrecen y cómo se aplican los diferentes métodos para resolver sistemas de EDO y problemas de valor en la frontera. Utiliza la navegación para explorar los capítulos.
+                </p>
+            </section>
+
+            <section id="reduccion" class="mb-12 scroll-mt-20">
+                <h2 class="text-2xl font-bold text-[#003366] border-b border-gray-300 pb-2 mb-4">Capítulo 2: Reducción de Orden</h2>
+                <p class="mb-6 text-gray-700">
+                    El principio fundamental del Capítulo 2 es que cualquier ecuación diferencial de orden superior (o sistema) puede ser transformada en un sistema equivalente de ecuaciones de primer orden. Esto es increíblemente útil porque nos permite aplicar métodos como Euler o Runge-Kutta, originalmente diseñados para problemas de primer orden, a una gama mucho más amplia de problemas complejos.
+                </p>
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h3 class="font-semibold text-xl mb-4 text-[#0055a4]">El Proceso de Sustitución</h3>
+                    <p class="mb-4">Se introducen nuevas variables para cada derivada hasta un orden menos que el de la EDO original. Por ejemplo, para una EDO de segundo orden y''(x) = g(x, y, y'), hacemos:</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-center">
+                        <div class="bg-blue-50 p-4 rounded-md">
+                            <p class="font-mono text-lg">y₁ = y</p>
+                            <p class="text-sm text-gray-600">(La función original)</p>
+                        </div>
+                        <div class="bg-blue-50 p-4 rounded-md">
+                            <p class="font-mono text-lg">y₂ = y'</p>
+                            <p class="text-sm text-gray-600">(La primera derivada)</p>
+                        </div>
+                    </div>
+                    <p class="mt-4">Esto transforma la EDO original en el siguiente sistema de primer orden:</p>
+                    <div class="bg-gray-100 p-4 rounded-md mt-2 font-mono text-gray-800">
+                        <p>y₁' = y₂</p>
+                        <p>y₂' = g(x, y₁, y₂)</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="comparacion-sistemas" class="mb-12 scroll-mt-20">
+                <h2 class="text-2xl font-bold text-[#003366] border-b border-gray-300 pb-2 mb-4">Comparación: Euler vs. Runge-Kutta 4</h2>
+                <p class="mb-6 text-gray-700">
+                    Una vez que tenemos un sistema de primer orden, podemos resolverlo numéricamente. Sin embargo, no todos los métodos son iguales. El Método de Euler es simple pero a menudo impreciso, mientras que Runge-Kutta de 4º orden (RK4) es mucho más preciso con el mismo tamaño de paso, aunque requiere más cálculos.
+                    A continuación, visualizamos la solución del PVI x''(t) = -x con x(0)=0, x'(0)=1 (cuya solución exacta es x(t) = sin(t)). Mueve el deslizador para cambiar el número de pasos (N) y observa cómo la precisión de los métodos cambia drásticamente.
+                </p>
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <div class="chart-container">
+                        <canvas id="sistemasChart"></canvas>
+                    </div>
+                    <div class="mt-6">
+                        <label for="steps-slider-sistemas" class="block font-medium text-gray-700">Número de Pasos (N): <span id="steps-label-sistemas" class="font-bold text-[#0055a4]">20</span></label>
+                        <input id="steps-slider-sistemas" type="range" min="5" max="100" value="20" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <h3 class="font-semibold text-xl mb-4 mt-8 text-[#0055a4]">Implementación de los Algoritmos (JavaScript)</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-gray-100 p-3 rounded-md text-sm font-mono overflow-auto max-h-96">
+                            <p class="font-bold text-gray-800 mb-2">Función solveEulerForSystem:</p>
+                            <pre>
+function solveEulerForSystem(f, y0, t_span, N) {
+    const [t0, tf] = t_span;
+    const h = (tf - t0) / N;
+    let t = t0;
+    let y = [...y0];
+    const results = { t: [t0], y: [[...y0]] };
+    for (let i = 0; i < N; i++) {
+        const f_eval = f(t, y);
+        y[0] = y[0] + h * f_eval[0]; // y1 = y1 + h * f1
+        y[1] = y[1] + h * f_eval[1]; // y2 = y2 + h * f2
+        t += h;
+        results.t.push(t);
+        results.y.push([...y]);
+    }
+    return results;
+}
+                            </pre>
+                        </div>
+                        <div class="bg-gray-100 p-3 rounded-md text-sm font-mono overflow-auto max-h-96">
+                            <p class="font-bold text-gray-800 mb-2">Función solveRK4ForSystem:</p>
+                            <pre>
+function solveRK4ForSystem(f, y0, t_span, N) {
+    const [t0, tf] = t_span;
+    const h = (tf - t0) / N;
+    let t = t0;
+    let y = [...y0];
+    // ... (Inicialización y bucle)
+    for (let i = 0; i < N; i++) {
+        const k1 = f(t, y);
+        const k2 = f(t + h / 2, [y[0] + h / 2 * k1[0], y[1] + h / 2 * k1[1]]);
+        const k3 = f(t + h / 2, [y[0] + h / 2 * k2[0], y[1] + h / 2 * k2[1]]);
+        const k4 = f(t + h, [y[0] + h * k3[0], y[1] + h * k3[1]]);
+        y[0] = y[0] + (h / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+        y[1] = y[1] + (h / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+        // ... (Actualización de t y resultados)
+    }
+    return results;
+}
+                            </pre>
+                        </div>
+                    </div>
+                    <p class="text-sm mt-3 text-gray-600">Nota: La implementación de RK4 usa los vectores k₁ a k₄, los promedia ponderadamente (1, 2, 2, 1) y los aplica al vector solución en cada paso (y = y + (h/6) * SumaK).</p>
+                </div>
+            </section>
+
+            <section id="diferencias-finitas" class="mb-12 scroll-mt-20">
+                <h2 class="text-2xl font-bold text-[#003366] border-b border-gray-300 pb-2 mb-4">Capítulo 3: Aproximación por Diferencias Finitas</h2>
+                <p class="mb-6 text-gray-700">
+                    Para los Problemas de Valor en la Frontera (PVF), el enfoque cambia. En lugar de marchar hacia adelante desde un punto inicial, discretizamos todo el dominio en una malla de puntos y aproximamos las derivadas en cada punto. Esto transforma la ecuación diferencial en un gran sistema de ecuaciones algebraicas lineales, que luego podemos resolver.
+                </p>
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h3 class="font-semibold text-xl mb-4 text-[#0055a4]">Aproximaciones Centradas</h3>
+                    <p class="mb-4">Usamos aproximaciones centradas porque ofrecen mayor precisión (error de orden O(h²)):</p>
+                    <div class="space-y-4">
+                        <div class="bg-green-50 p-4 rounded-md">
+                            <p class="text-center font-semibold">Primera Derivada</p>
+                            <p class="text-center font-mono text-lg mt-2">y'(xᵢ) ≈ (yᵢ₊₁ - yᵢ₋₁) / 2h</p>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded-md">
+                             <p class="text-center font-semibold">Segunda Derivada</p>
+                            <p class="text-center font-mono text-lg mt-2">y''(xᵢ) ≈ (yᵢ₊₁ - 2yᵢ + yᵢ₋₁) / h²</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="metodo-interactivo" class="mb-12 scroll-mt-20">
+                <h2 class="text-2xl font-bold text-[#003366] border-b border-gray-300 pb-2 mb-4">El Método de Diferencias Finitas Interactivo</h2>
+                <p class="mb-6 text-gray-700">
+                    Aquí resolvemos el PVF y'' = -4π² sin(2πx) con condiciones y(0)=0 y y(1)=0. La solución exacta es y(x) = sin(2πx). Al sustituir la aproximación de y'', obtenemos un sistema lineal Ay=F. Ajusta el número de puntos interiores (N) para ver cómo la aproximación mejora al refinar la malla.
+                </p>
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <div class="chart-container">
+                        <canvas id="pvfChart"></canvas>
+                    </div>
+                    <div class="mt-6">
+                        <label for="steps-slider-pvf" class="block font-medium text-gray-700">Puntos Interiores (N): <span id="steps-label-pvf" class="font-bold text-[#0055a4]">10</span></label>
+                        <input id="steps-slider-pvf" type="range" min="3" max="50" value="10" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <h3 class="font-semibold text-xl mb-4 mt-8 text-[#0055a4]">Implementación del Sistema Lineal (JavaScript)</h3>
+                    <div class="bg-gray-100 p-3 rounded-md text-sm font-mono overflow-auto max-h-96">
+                        <p class="font-bold text-gray-800 mb-2">Función solveBVPFiniteDifference (Aproximación por Dif. Finitas):</p>
+                        <pre>
+function solveBVPFiniteDifference(f, a, b, alpha, beta, N) {
+    const h = (b - a) / (N + 1);
+    // ... (Cálculo de h y malla x)
+
+    // Coeficientes para el sistema tridiagonal Ay = F
+    const diag_a = new Array(N - 1).fill(1); // Sub-diagonal
+    const diag_b = new Array(N).fill(-2);     // Diagonal principal (solo coef. y_i)
+    const diag_c = new Array(N - 1).fill(1); // Super-diagonal
+    const F = new Array(N);                 // Vector de términos independientes
+
+    for(let i=0; i < N; i++) {
+        F[i] = h * h * f(x[i+1]); // Fᵢ = h² * f(xᵢ)
+    }
+    
+    // Aplicar Condiciones de Borde Dirichlet (modifican F)
+    F[0] -= alpha * 1;    // En y₂: F₂ = F₂ - 1*y₁ (porque y₁ = α)
+    F[N-1] -= beta * 1;   // En yₙ: Fₙ = Fₙ - 1*yₙ₊₁ (porque yₙ₊₁ = β)
+
+    // La función solveTridiagonal resuelve el sistema tridiagonal (algoritmo de Thomas).
+    const y_inner = solveTridiagonal(diag_a, diag_b, diag_c, F);
+    const y = [alpha, ...y_inner, beta]; // Reinserta los valores de borde (alpha, beta)
+
+    return { x, y };
+}
+                        </pre>
+                    </div>
+                </div>
+            </section>
+
+            <section id="metodo-tanteo" class="scroll-mt-20">
+                <h2 class="text-2xl font-bold text-[#003366] border-b border-gray-300 pb-2 mb-4">Alternativa: Método de Tanteo (Shooting Method)</h2>
+                <p class="mb-6 text-gray-700">
+                    El método de tanteo es una alternativa ingeniosa para resolver PVFs, especialmente si son no lineales. La idea es convertir el PVF en un PVI. ¿Cómo? ¡Adivinando la condición inicial que falta! Para un PVF de segundo orden, conocemos y(a), pero no conocemos y'(a). Entonces, "disparamos" soluciones desde y(a) con diferentes pendientes iniciales hasta que una de ellas "acierte" en la condición del otro extremo, y(b) = β.
+                    <br><br>
+                    Intenta resolver el PVF y'' = -y con y(0)=0 y y(π/2)=1. La solución exacta es y(x) = sin(x), lo que significa que la pendiente inicial correcta es y'(0)=1. Usa el deslizador para ajustar tu "disparo" (la pendiente y'(0)) e intenta que la curva pase por el punto ( π/2, 1 ).
+                </p>
+                 <div class="bg-white p-6 rounded-lg shadow-md">
+                    <div class="chart-container">
+                        <canvas id="tanteoChart"></canvas>
+                    </div>
+                    <div class="mt-6">
+                        <label for="slope-slider-tanteo" class="block font-medium text-gray-700">Pendiente inicial y'(0): <span id="slope-label-tanteo" class="font-bold text-[#0055a4]">0.50</span></label>
+                        <input id="slope-slider-tanteo" type="range" min="-1.0" max="3.0" value="0.5" step="0.05" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                        <p class="text-center mt-2">Valor Obtenido en y(π/2): <span id="tanteo-result" class="font-semibold">...</span> | Valor Objetivo: <span class="font-semibold">1.0</span></p>
+                    </div>
+
+                    <h3 class="font-semibold text-xl mb-4 mt-8 text-[#0055a4]">Concepto Clave del Tanteo (JavaScript)</h3>
+                    <div class="bg-gray-100 p-3 rounded-md text-sm font-mono overflow-auto max-h-96">
+                        <p class="font-bold text-gray-800 mb-2">Función updateTanteoChart (Central para el "Disparo"):</p>
+                        <pre>
+function updateTanteoChart() {
+    const slope = parseFloat(slopeSliderTanteo.value); // (1) Obtener la pendiente (m) del slider
+    
+    // y₀ = [y(a), y'(a)]
+    const y0_tanteo = [0, slope]; // (2) Definir las C.I. (y(0)=0, y'(0)=m)
+    const t_span_tanteo = [0, Math.PI / 2];
+    const N_tanteo = 50;
+
+    // f_tanteo resuelve y'' = -y (sistema: y₁'=y₂, y₂'=-y₁)
+    const solution = solveRK4ForSystem(f_tanteo, y0_tanteo, t_span_tanteo, N_tanteo); // (3) Resolver como PVI usando RK4
+    
+    // (4) Extraer el resultado en el punto final
+    const final_y = solution.y[solution.y.length - 1][0]; 
+    tanteoResult.textContent = final_y.toFixed(4);
+
+    // (5) Comparar con el valor de frontera y(b)=β (Objetivo: 1.0)
+    if (Math.abs(final_y - 1.0) < 0.05) {
+        // ... (Mostrar éxito)
+    } else {
+        // ... (Mostrar error)
+    }
+    // ... (Actualizar el gráfico con la 'Trayectoria del Disparo')
+}
+                        </pre>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        
+        // --- NAVEGACIÓN SUAVE ---
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                document.querySelector(this.getAttribute('href')).scrollIntoView({
+                    behavior: 'smooth'
+                });
+            });
+        });
+
+        // --- LÓGICA CAPÍTULO 2: COMPARACIÓN DE MÉTODOS PARA SISTEMAS ---
+        const ctxSistemas = document.getElementById('sistemasChart').getContext('2d');
+        const stepsSliderSistemas = document.getElementById('steps-slider-sistemas');
+        const stepsLabelSistemas = document.getElementById('steps-label-sistemas');
+        let sistemasChart;
+
+        function solveEulerForSystem(f, y0, t_span, N) {
+            const [t0, tf] = t_span;
+            const h = (tf - t0) / N;
+            let t = t0;
+            let y = [...y0];
+            const results = { t: [t0], y: [[...y0]] };
+            for (let i = 0; i < N; i++) {
+                const f_eval = f(t, y);
+                y[0] = y[0] + h * f_eval[0];
+                y[1] = y[1] + h * f_eval[1];
+                t += h;
+                results.t.push(t);
+                results.y.push([...y]);
+            }
+            return results;
+        }
+
+        function solveRK4ForSystem(f, y0, t_span, N) {
+            const [t0, tf] = t_span;
+            const h = (tf - t0) / N;
+            let t = t0;
+            let y = [...y0];
+            const results = { t: [t0], y: [[...y0]] };
+            for (let i = 0; i < N; i++) {
+                const k1 = f(t, y);
+                const k2 = f(t + h / 2, [y[0] + h / 2 * k1[0], y[1] + h / 2 * k1[1]]);
+                const k3 = f(t + h / 2, [y[0] + h / 2 * k2[0], y[1] + h / 2 * k2[1]]);
+                const k4 = f(t + h, [y[0] + h * k3[0], y[1] + h * k3[1]]);
+                y[0] = y[0] + (h / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+                y[1] = y[1] + (h / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+                t += h;
+                results.t.push(t);
+                results.y.push([...y]);
+            }
+            return results;
+        }
+
+        function updateSistemasChart() {
+            const N = parseInt(stepsSliderSistemas.value);
+            stepsLabelSistemas.textContent = N;
+
+            const f_system = (t, y) => [y[1], -y[0]];
+            const y0_system = [0, 1];
+            const t_span_system = [0, 4 * Math.PI];
+
+            const eulerSol = solveEulerForSystem(f_system, y0_system, t_span_system, N);
+            const rk4Sol = solveRK4ForSystem(f_system, y0_system, t_span_system, N);
+            
+            const exact_labels = eulerSol.t;
+            const exact_data = exact_labels.map(t => Math.sin(t));
+            
+            if (sistemasChart) {
+                sistemasChart.destroy();
+            }
+
+            sistemasChart = new Chart(ctxSistemas, {
+                type: 'line',
+                data: {
+                    labels: eulerSol.t.map(t => t.toFixed(2)),
+                    datasets: [
+                        {
+                            label: 'Solución Exacta (sin(t))',
+                            data: exact_data,
+                            borderColor: '#4a5568',
+                            backgroundColor: 'transparent',
+                            borderWidth: 3,
+                            pointRadius: 0,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'Método de Euler',
+                            data: eulerSol.y.map(p => p[0]),
+                            borderColor: 'rgba(239, 68, 68, 0.8)',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            pointRadius: 1,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'Método RK4',
+                            data: rk4Sol.y.map(p => p[0]),
+                            borderColor: 'rgba(37, 99, 235, 0.8)',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            pointRadius: 1,
+                            borderDash: [5, 5],
+                            tension: 0.1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: 't' } },
+                        y: { title: { display: true, text: 'x(t)' }, min: -1.5, max: 1.5 }
+                    },
+                    plugins: {
+                        title: { display: true, text: "Resolución de x''(t) = -x", font: { size: 16 } }
+                    }
+                }
+            });
+        }
+        stepsSliderSistemas.addEventListener('input', updateSistemasChart);
+        updateSistemasChart();
+
+        // --- LÓGICA CAPÍTULO 3: MÉTODO DE DIFERENCIAS FINITAS ---
+        const ctxPVF = document.getElementById('pvfChart').getContext('2d');
+        const stepsSliderPVF = document.getElementById('steps-slider-pvf');
+        const stepsLabelPVF = document.getElementById('steps-label-pvf');
+        let pvfChart;
+
+        function solveTridiagonal(a, b, c, d) {
+            const n = d.length;
+            const c_prime = new Array(n).fill(0);
+            const d_prime = new Array(n).fill(0);
+            const x = new Array(n).fill(0);
+
+            c_prime[0] = c[0] / b[0];
+            d_prime[0] = d[0] / b[0];
+
+            for (let i = 1; i < n; i++) {
+                const m = 1.0 / (b[i] - a[i-1] * c_prime[i - 1]);
+                c_prime[i] = c[i] * m;
+                d_prime[i] = (d[i] - a[i-1] * d_prime[i - 1]) * m;
+            }
+
+            x[n - 1] = d_prime[n - 1];
+            for (let i = n - 2; i >= 0; i--) {
+                x[i] = d_prime[i] - c_prime[i] * x[i + 1];
+            }
+            return x;
+        }
+        
+        function solveBVPFiniteDifference(f, a, b, alpha, beta, N) {
+            const h = (b - a) / (N + 1);
+            const x = Array.from({length: N + 2}, (_, i) => a + i * h);
+
+            const diag_a = new Array(N - 1).fill(1);
+            const diag_b = new Array(N).fill(-2);
+            const diag_c = new Array(N - 1).fill(1);
+            const F = new Array(N);
+
+            for(let i=0; i < N; i++) {
+                F[i] = h * h * f(x[i+1]);
+            }
+            F[0] -= alpha;
+            F[N-1] -= beta;
+
+            const y_inner = solveTridiagonal(diag_a, diag_b, diag_c, F);
+            const y = [alpha, ...y_inner, beta];
+
+            return { x, y };
+        }
+
+        function updatePVFChart() {
+            const N = parseInt(stepsSliderPVF.value);
+            stepsLabelPVF.textContent = N;
+            
+            const f_pvf = (x) => -4 * Math.PI * Math.PI * Math.sin(2 * Math.PI * x);
+            const a = 0, b = 1, alpha = 0, beta = 0;
+
+            const { x, y } = solveBVPFiniteDifference(f_pvf, a, b, alpha, beta, N);
+            
+            const exact_x = x;
+            const exact_y = exact_x.map(val => Math.sin(2 * Math.PI * val));
+            
+            if (pvfChart) pvfChart.destroy();
+
+            pvfChart = new Chart(ctxPVF, {
+                type: 'line',
+                data: {
+                    labels: x.map(val => val.toFixed(2)),
+                    datasets: [
+                        {
+                            label: 'Solución Exacta',
+                            data: exact_y,
+                            borderColor: '#4a5568',
+                            borderWidth: 3,
+                            pointRadius: 0,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'Aproximación por Diferencias Finitas',
+                            data: y,
+                            borderColor: 'rgba(5, 150, 105, 0.8)',
+                            backgroundColor: 'rgba(5, 150, 105, 0.8)',
+                            pointRadius: 4,
+                            showLine: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: 'x' } },
+                        y: { title: { display: true, text: 'y(x)' } }
+                    },
+                    plugins: {
+                        title: { display: true, text: "Resolución de y''(x) = -4π²sin(2πx)", font: { size: 16 } }
+                    }
+                }
+            });
+        }
+        stepsSliderPVF.addEventListener('input', updatePVFChart);
+        updatePVFChart();
+
+        // --- LÓGICA CAPÍTULO 3: MÉTODO DE TANTEO ---
+        const ctxTanteo = document.getElementById('tanteoChart').getContext('2d');
+        const slopeSliderTanteo = document.getElementById('slope-slider-tanteo');
+        const slopeLabelTanteo = document.getElementById('slope-label-tanteo');
+        const tanteoResult = document.getElementById('tanteo-result');
+        let tanteoChart;
+
+        function updateTanteoChart() {
+            const slope = parseFloat(slopeSliderTanteo.value);
+            slopeLabelTanteo.textContent = slope.toFixed(2);
+            
+            const f_tanteo = (t, y) => [y[1], -y[0]];
+            const y0_tanteo = [0, slope];
+            const t_span_tanteo = [0, Math.PI / 2];
+            const N_tanteo = 50;
+
+            const solution = solveRK4ForSystem(f_tanteo, y0_tanteo, t_span_tanteo, N_tanteo);
+            const final_y = solution.y[solution.y.length - 1][0];
+            tanteoResult.textContent = final_y.toFixed(4);
+
+            if (Math.abs(final_y - 1.0) < 0.05) {
+                tanteoResult.className = "font-semibold text-green-600";
+            } else {
+                tanteoResult.className = "font-semibold text-red-600";
+            }
+
+            if (tanteoChart) {
+                tanteoChart.data.datasets[0].data = solution.y.map((p, i) => ({ x: solution.t[i], y: p[0] }));
+                tanteoChart.update();
+            } else {
+                tanteoChart = new Chart(ctxTanteo, {
+                    type: 'scatter',
+                    data: {
+                        datasets: [
+                            {
+                                label: 'Trayectoria del "Disparo"',
+                                data: solution.y.map((p, i) => ({ x: solution.t[i], y: p[0] })),
+                                borderColor: 'rgba(219, 39, 119, 0.8)',
+                                backgroundColor: 'transparent',
+                                showLine: true,
+                                tension: 0.1,
+                                borderWidth: 2
+                            },
+                            {
+                                label: 'Punto Inicial',
+                                data: [{x: 0, y: 0}],
+                                pointBackgroundColor: 'rgba(37, 99, 235, 1)',
+                                pointRadius: 8,
+                                pointHoverRadius: 10
+                            },
+                            {
+                                label: 'Punto Objetivo',
+                                data: [{x: Math.PI/2, y: 1}],
+                                pointBackgroundColor: 'rgba(5, 150, 105, 1)',
+                                pointRadius: 8,
+                                pointHoverRadius: 10
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { 
+                                type: 'linear', 
+                                position: 'bottom',
+                                title: { display: true, text: 'x' },
+                                min: 0,
+                                max: 2.0
+                            },
+                            y: { 
+                                title: { display: true, text: 'y(x)' },
+                                min: -0.5,
+                                max: 2.5
+                            }
+                        },
+                        plugins: {
+                            title: { display: true, text: "Intentando \"acertar\" en y(π/2) = 1", font: { size: 16 } }
+                        }
+                    }
+                });
+            }
+        }
+        slopeSliderTanteo.addEventListener('input', updateTanteoChart);
+        updateTanteoChart();
+
+    });
+</script>
+</body>
+</html>
